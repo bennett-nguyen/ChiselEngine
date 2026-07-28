@@ -38,13 +38,14 @@ void Player::moveWithVelocity(const chisel::ChunkPool& pool) {
         if (velocity.y > 0) {
             new_vmax.y = std::floor(vmax.y) - REPOSITION_AFTER_COLLISION_MARGIN;
             new_vmin.y += new_vmax.y - vmax.y;
+            velocity.y = -0.01f;
         } else {
             new_vmin.y = std::ceil(vmin.y) + REPOSITION_AFTER_COLLISION_MARGIN;
             new_vmax.y += new_vmin.y - vmin.y;
+            velocity.y = 0.0f;
         }
 
         collision_box.updateVminAndVmax(new_vmin, new_vmax);
-        velocity.y = 0.0f;
         break;
     }
 
