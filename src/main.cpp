@@ -244,7 +244,7 @@ int main(int argc, char** argv) {
     Camera player_camera { glm::radians(60.0f), aspect_ratio, 0.1f, 20000.0f };
     Player player {};
 
-    player.updateCollisionBoxPositionWithFeetPosition({ 5.0f, 500.0f, 5.0f });
+    player.updateFeetPosition({ 5.0f, 250.0f, 5.0f });
     player_camera.setPosition(player.getEyePosition());
 
     cinematic_camera.setPosition({ 0, 80.0f, -10.0f });

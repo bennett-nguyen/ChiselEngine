@@ -2,7 +2,7 @@
 
 #include <random>
 
-bool isVoxelAdjacentToChunkInXAxis(const LocalPosition voxel_origin, const Direction expected_adjacent) {
+static bool isVoxelAdjacentToChunkInXAxis(const LocalPosition voxel_origin, const Direction expected_adjacent) {
     if (isVoxelAtChunkBoundaryNorth(voxel_origin) and Direction::North == expected_adjacent) {
         return true;
     }
@@ -14,7 +14,7 @@ bool isVoxelAdjacentToChunkInXAxis(const LocalPosition voxel_origin, const Direc
     return false;
 }
 
-bool isVoxelAdjacentToChunkInYAxis(const LocalPosition voxel_origin, const Direction expected_adjacent) {
+static bool isVoxelAdjacentToChunkInYAxis(const LocalPosition voxel_origin, const Direction expected_adjacent) {
     if (isVoxelAtChunkBoundaryTop(voxel_origin) and Direction::Top == expected_adjacent) {
         return true;
     }
@@ -26,7 +26,7 @@ bool isVoxelAdjacentToChunkInYAxis(const LocalPosition voxel_origin, const Direc
     return false;
 }
 
-bool isVoxelAdjacentToChunkInZAxis(const LocalPosition voxel_origin, const Direction expected_adjacent) {
+static bool isVoxelAdjacentToChunkInZAxis(const LocalPosition voxel_origin, const Direction expected_adjacent) {
     if (isVoxelAtChunkBoundaryEast(voxel_origin) and Direction::East == expected_adjacent) {
         return true;
     }
@@ -137,8 +137,6 @@ void Chunk::buildMesh() {
 
     GLuint index = 0;
     std::array<unsigned, 4>&& AO {};
-
-    bounding_box.reset();
 
     for (unsigned x = 0; x < chisel::ChunkDataConstants::CHUNK_SIZE; x++) {
         for (unsigned z = 0; z < chisel::ChunkDataConstants::CHUNK_SIZE; z++) {
@@ -264,7 +262,7 @@ void Chunk::buildMesh() {
         }
     }
 
-    bounding_box.translate(position);
+    bounding_box.translateToNewChunkPosition(position);
 
     glCreateBuffers(1, &mesh.ssbo_vertices);
     glCreateBuffers(1, &mesh.ebo);
@@ -304,8 +302,8 @@ void Chunk::render() const {
 bool Chunk::isChunkVisible(const std::array<glm::vec4, 6>& frustum_planes) const {
     if (isEmpty() or not isBuilt()) return false;
 
-    const glm::vec3& vmin = bounding_box.vmin;
-    const glm::vec3& vmax = bounding_box.vmax;
+    const glm::vec3& vmin = bounding_box.getVmin();
+    const glm::vec3& vmax = bounding_box.getVmax();
 
     for (auto const &g : frustum_planes) {
         if ((glm::dot(g, glm::vec4(vmin.x, vmin.y, vmin.z, 1.0f)) < 0.0) &&

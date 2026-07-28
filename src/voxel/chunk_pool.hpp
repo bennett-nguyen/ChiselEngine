@@ -56,7 +56,7 @@ namespace chisel {
 
         [[nodiscard]] const std::vector<ChunkPosition>& getUsedChunks() const;
 
-        [[nodiscard]] bool isPlayerCollidingWithVoxel(const AABB& player) const;
+        [[nodiscard]] bool isPlayerCollidingWithVoxel(const PlayerCollisionBox& player) const;
 
         ChunkPool(const ChunkPool&)            = delete;
         ChunkPool& operator=(const ChunkPool&) = delete;

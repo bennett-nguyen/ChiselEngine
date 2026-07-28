@@ -6,22 +6,17 @@
 #include "aabb.hpp"
 
 class Player {
-    AABB collision_box {};
-    glm::vec3 feet_position {};
-    glm::vec3 eye_position {};
-
     glm::vec3 velocity {};
+    chisel::PlayerCollisionBox collision_box {};
 
 public:
-    void updateCollisionBoxPositionWithFeetPosition(glm::vec3 feet);
-    void updateCollisionBoxWithVmin(glm::vec3 vmin);
-    void updateCollisionBoxWithVmax(glm::vec3 vmax);
+    void updateFeetPosition(const glm::vec3& position);
     void updateVelocity(glm::vec3 v);
-
     void moveWithVelocity(const chisel::ChunkPool& pool);
 
-    [[nodiscard]] glm::vec3 getEyePosition() const { return eye_position; };
-    [[nodiscard]] glm::vec3 getVelocity() const { return velocity; };
+    [[nodiscard]] const glm::vec3& getFeetPosition() const { return collision_box.getFeetPosition(); }
+    [[nodiscard]] const glm::vec3& getEyePosition() const { return collision_box.getEyePosition(); };
+    [[nodiscard]] const glm::vec3& getVelocity() const { return velocity; };
 };
 
 #endif

@@ -1,57 +1,7 @@
 #include "player.hpp"
 
-void Player::updateCollisionBoxPositionWithFeetPosition(const glm::vec3 feet) {
-    using chisel::EngineConstants::HALF_PLAYER_WIDTH;
-    using chisel::EngineConstants::PLAYER_HEIGHT;
-    using chisel::EngineConstants::EYE_HEIGHT_FROM_FEET;
-
-    feet_position = feet;
-
-    eye_position = feet_position;
-    eye_position.y += EYE_HEIGHT_FROM_FEET;
-
-    constexpr glm::vec3 offset { HALF_PLAYER_WIDTH, 0, HALF_PLAYER_WIDTH };
-    collision_box.vmin = feet_position - offset;
-    collision_box.vmax = feet_position + offset;
-    collision_box.vmax.y = feet_position.y + PLAYER_HEIGHT;
-}
-
-void Player::updateCollisionBoxWithVmax(const glm::vec3 vmax) {
-    using chisel::EngineConstants::HALF_PLAYER_WIDTH;
-    using chisel::EngineConstants::PLAYER_WIDTH;
-    using chisel::EngineConstants::PLAYER_HEIGHT;
-    using chisel::EngineConstants::EYE_HEIGHT_FROM_FEET;
-
-    collision_box.vmax = vmax;
-    constexpr glm::vec3 offset_feet { HALF_PLAYER_WIDTH, PLAYER_HEIGHT, HALF_PLAYER_WIDTH };
-    constexpr glm::vec3 offset_vmin { PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_WIDTH };
-
-    feet_position = vmax - offset_feet;
-    collision_box.vmin = vmax - offset_vmin;
-
-    eye_position = feet_position;
-    eye_position.y += EYE_HEIGHT_FROM_FEET;
-}
-
-void Player::updateCollisionBoxWithVmin(const glm::vec3 vmin) {
-    using chisel::EngineConstants::HALF_PLAYER_WIDTH;
-    using chisel::EngineConstants::PLAYER_WIDTH;
-    using chisel::EngineConstants::PLAYER_HEIGHT;
-    using chisel::EngineConstants::EYE_HEIGHT_FROM_FEET;
-
-    collision_box.vmin = vmin;
-    constexpr glm::vec3 offset_feet { HALF_PLAYER_WIDTH, 0, HALF_PLAYER_WIDTH };
-    constexpr glm::vec3 offset_vmax { PLAYER_WIDTH, PLAYER_HEIGHT, PLAYER_WIDTH };
-
-    feet_position = vmin + offset_feet;
-    collision_box.vmax = vmin + offset_vmax;
-
-    eye_position = feet_position;
-    eye_position.y += EYE_HEIGHT_FROM_FEET;
-}
-
-void step(AABB& aabb) {
-
+void Player::updateFeetPosition(const glm::vec3& position) {
+    collision_box.updateFeetPosition(position);
 }
 
 void Player::updateVelocity(const glm::vec3 v) {
@@ -72,56 +22,77 @@ void Player::moveWithVelocity(const chisel::ChunkPool& pool) {
     if (x_steps) x_step_size = velocity.x / x_steps;
     if (y_steps) y_step_size = velocity.y / y_steps;
     if (z_steps) z_step_size = velocity.z / z_steps;
-    
+
     for (int y = 1; y <= y_steps; y++) {
+        auto feet_position = collision_box.getFeetPosition();
         feet_position.y += y_step_size;
-        updateCollisionBoxPositionWithFeetPosition(feet_position);
+
+        collision_box.updateFeetPosition(feet_position);
         if (not pool.isPlayerCollidingWithVoxel(collision_box)) continue;
 
-        float repositioned_y {};
+        auto vmin { collision_box.getVmin() };
+        auto vmax { collision_box.getVmax() };
+        auto new_vmin { vmin };
+        auto new_vmax { vmax };
+
         if (velocity.y > 0) {
-            repositioned_y = std::floor(collision_box.vmax.y) - REPOSITION_AFTER_COLLISION_MARGIN;
-            updateCollisionBoxWithVmax({ collision_box.vmax.x, repositioned_y, collision_box.vmax.z });
+            new_vmax.y = std::floor(vmax.y) - REPOSITION_AFTER_COLLISION_MARGIN;
+            new_vmin.y += new_vmax.y - vmax.y;
         } else {
-            repositioned_y = std::ceil(collision_box.vmin.y) + REPOSITION_AFTER_COLLISION_MARGIN;
-            updateCollisionBoxWithVmin({ collision_box.vmin.x, repositioned_y, collision_box.vmin.z });
+            new_vmin.y = std::ceil(vmin.y) + REPOSITION_AFTER_COLLISION_MARGIN;
+            new_vmax.y += new_vmin.y - vmin.y;
         }
 
+        collision_box.updateVminAndVmax(new_vmin, new_vmax);
         velocity.y = 0.0f;
         break;
     }
 
     for (int x = 1; x <= x_steps; x++) {
+        auto feet_position = collision_box.getFeetPosition();
         feet_position.x += x_step_size;
-        updateCollisionBoxPositionWithFeetPosition(feet_position);
+
+        collision_box.updateFeetPosition(feet_position);
         if (not pool.isPlayerCollidingWithVoxel(collision_box)) continue;
 
-        float repositioned_x {};
+        auto vmin { collision_box.getVmin() };
+        auto vmax { collision_box.getVmax() };
+        auto new_vmin { vmin };
+        auto new_vmax { vmax };
+
         if (velocity.x > 0) {
-            repositioned_x = std::floor(collision_box.vmax.x) - REPOSITION_AFTER_COLLISION_MARGIN;
-            updateCollisionBoxWithVmax({ repositioned_x, collision_box.vmax.y, collision_box.vmax.z });
+            new_vmax.x = std::floor(vmax.x) - REPOSITION_AFTER_COLLISION_MARGIN;
+            new_vmin.x += new_vmax.x - vmax.x;
         } else {
-            repositioned_x = std::ceil(collision_box.vmin.x) + REPOSITION_AFTER_COLLISION_MARGIN;
-            updateCollisionBoxWithVmin({ repositioned_x, collision_box.vmin.y, collision_box.vmin.z });
+            new_vmin.x = std::ceil(vmin.x) + REPOSITION_AFTER_COLLISION_MARGIN;
+            new_vmax.x += new_vmin.x - vmin.x;
         }
 
+        collision_box.updateVminAndVmax(new_vmin, new_vmax);
         break;
     }
 
     for (int z = 1; z <= z_steps; z++) {
+        auto feet_position = collision_box.getFeetPosition();
         feet_position.z += z_step_size;
-        updateCollisionBoxPositionWithFeetPosition(feet_position);
+
+        collision_box.updateFeetPosition(feet_position);
         if (not pool.isPlayerCollidingWithVoxel(collision_box)) continue;
 
-        float repositioned_z {};
+        auto vmin { collision_box.getVmin() };
+        auto vmax { collision_box.getVmax() };
+        auto new_vmin { vmin };
+        auto new_vmax { vmax };
+
         if (velocity.z > 0) {
-            repositioned_z = std::floor(collision_box.vmax.z) - REPOSITION_AFTER_COLLISION_MARGIN;
-            updateCollisionBoxWithVmax({ collision_box.vmax.x, collision_box.vmax.y, repositioned_z });
+            new_vmax.z = std::floor(vmax.z) - REPOSITION_AFTER_COLLISION_MARGIN;
+            new_vmin.z += new_vmax.z - vmax.z;
         } else {
-            repositioned_z = std::ceil(collision_box.vmin.z) + REPOSITION_AFTER_COLLISION_MARGIN;
-            updateCollisionBoxWithVmin({ collision_box.vmin.x, collision_box.vmin.y, repositioned_z });
+            new_vmin.z = std::ceil(vmin.z) + REPOSITION_AFTER_COLLISION_MARGIN;
+            new_vmax.z += new_vmin.z - vmin.z;
         }
 
+        collision_box.updateVminAndVmax(new_vmin, new_vmax);
         break;
     }
 

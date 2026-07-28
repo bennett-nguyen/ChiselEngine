@@ -29,7 +29,7 @@ namespace chisel::EngineConstants {
     constexpr float HALF_PLAYER_WIDTH = PLAYER_WIDTH * .5f;
     constexpr float EYE_HEIGHT_FROM_FEET = PLAYER_HEIGHT - .2f;
 
-    constexpr float REPOSITION_AFTER_COLLISION_MARGIN = 0.01f;
+    constexpr float REPOSITION_AFTER_COLLISION_MARGIN = 0.001f;
 
     constexpr float GRAVITATION_ACCELERATION = 0.002f;
     constexpr float HORIZONTAL_VELOCITY = 0.04f;

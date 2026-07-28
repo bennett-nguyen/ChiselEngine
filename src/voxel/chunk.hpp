@@ -84,7 +84,7 @@ struct ChunkNeighbors {
 
 class Chunk {
     ChunkMesh mesh;
-    AABB bounding_box {};
+    chisel::ChunkAABB bounding_box {};
     ChunkPosition position {};
     ChunkNeighbors neighbors {};
 
