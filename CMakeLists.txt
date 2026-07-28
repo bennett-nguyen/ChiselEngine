@@ -66,8 +66,7 @@ add_executable(${PROJECT_NAME} ${SOURCE_FILES} ${GLAD_SOURCE_FILE} ${DEPS_FILES}
 
 if (${CMAKE_SYSTEM_NAME} STREQUAL "Windows")
     add_definitions(-DGLM_ENABLE_EXPERIMENTAL)
-    add_compile_options(-static -static-libgcc -static-libstdc++)
-    target_link_libraries(${PROJECT_NAME} SDL2::SDL2main SDL2::SDL2-static OpenGL::GL FastNoise)
+    target_link_libraries(${PROJECT_NAME} SDL3::SDL3 OpenGL::GL FastNoise -static-libgcc -static-libstdc++)
 endif()
 
 if ((${CMAKE_SYSTEM_NAME} STREQUAL "Linux"))

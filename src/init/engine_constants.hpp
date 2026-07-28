@@ -16,13 +16,24 @@ namespace chisel::EngineConstants {
     constexpr bool IS_DEBUGGING_ENABLED = true;
     constexpr std::string_view ENGINE_BUILD_TYPE = "Debug";
     #endif
-    constexpr unsigned CHUNKS_TO_BUILD_PER_FRAME = 8;
-    constexpr unsigned CHUNKS_TO_REBUILD_PER_FRAME = 8;
+    constexpr unsigned CHUNKS_TO_BUILD_PER_FRAME = 3;
+    constexpr unsigned CHUNKS_TO_REBUILD_PER_FRAME = 3;
 
-    constexpr unsigned LOAD_DISTANCE = 32;
+    constexpr unsigned LOAD_DISTANCE = 8;
     constexpr float MAX_RAY_LENGTH = 8.78f;
     constexpr unsigned MAX_VOXEL_TRAVERSED = 8;
     constexpr GLsizei MULTISAMPLE_LEVEL = 3;
+
+    constexpr float PLAYER_WIDTH = 0.6f;
+    constexpr float PLAYER_HEIGHT = 1.8f;
+    constexpr float HALF_PLAYER_WIDTH = PLAYER_WIDTH * .5f;
+    constexpr float EYE_HEIGHT_FROM_FEET = PLAYER_HEIGHT - .2f;
+
+    constexpr float REPOSITION_AFTER_COLLISION_MARGIN = 0.01f;
+
+    constexpr float GRAVITATION_ACCELERATION = 0.002f;
+    constexpr float HORIZONTAL_VELOCITY = 0.04f;
+    constexpr float JUMP_VELOCITY = 0.08f;
 }
 
 namespace chisel::ChunkDataConstants {

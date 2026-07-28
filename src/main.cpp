@@ -19,6 +19,7 @@
 #include "framebuffer.hpp"
 #include "ray_casting.hpp"
 #include "ubo_view_projection.hpp"
+#include "player.hpp"
 
 void loadWorld(chisel::ChunkPool& pool, const ChunkPosition player_position) {
     const int X_MIN = -static_cast<int>(chisel::EngineConstants::LOAD_DISTANCE) + player_position.x;
@@ -241,9 +242,12 @@ int main(int argc, char** argv) {
     const float aspect_ratio = static_cast<float>(window_width) / window_height;
     Camera cinematic_camera { glm::radians(60.0f), aspect_ratio, 0.1f, 500.0f };
     Camera player_camera { glm::radians(60.0f), aspect_ratio, 0.1f, 20000.0f };
+    Player player {};
+
+    player.updateCollisionBoxPositionWithFeetPosition({ 5.0f, 500.0f, 5.0f });
+    player_camera.setPosition(player.getEyePosition());
 
     cinematic_camera.setPosition({ 0, 80.0f, -10.0f });
-    player_camera.setPosition({ 0.0f, 40.0f, 0.0f });
 
     RayCastResult ray_cast_result {};
     ChunkPosition prev_player_position, current_player_position;
@@ -341,14 +345,48 @@ int main(int argc, char** argv) {
             }
         }
 
+        glm::vec3 velocity = player.getVelocity();
+        const bool* kb_state = SDL_GetKeyboardState(nullptr);
+
         if (not is_switching_controls) {
-            player_camera.move(delta_time);
+            glm::vec3 front = player_camera.getViewingDirection();
+            glm::vec3 right = player_camera.getRight();
+            glm::vec3 horizontal_velocity { 0.0f };
+
+            if (kb_state[SDL_SCANCODE_W]) {
+                horizontal_velocity += front;
+            } if (kb_state[SDL_SCANCODE_S]) {
+                horizontal_velocity -= front;
+            } if (kb_state[SDL_SCANCODE_A]) {
+                horizontal_velocity -= right;
+            } if (kb_state[SDL_SCANCODE_D]) {
+                horizontal_velocity += right;
+            }
+
+            horizontal_velocity.y = 0.0f;
+            if (horizontal_velocity != glm::vec3(0.0f)) {
+                horizontal_velocity = glm::normalize(horizontal_velocity);
+                horizontal_velocity *= chisel::EngineConstants::HORIZONTAL_VELOCITY;
+            }
+
+            velocity.x = horizontal_velocity.x;
+            velocity.z = horizontal_velocity.z;
         } else {
             cinematic_camera.move(delta_time);
         }
 
         player_camera.updateView();
         cinematic_camera.updateView();
+
+        velocity.y -= chisel::EngineConstants::GRAVITATION_ACCELERATION;
+
+        if (kb_state[SDL_SCANCODE_SPACE] and player.getVelocity().y == 0.0f) {
+            velocity.y = chisel::EngineConstants::JUMP_VELOCITY;
+        }
+
+        player.updateVelocity(velocity);
+        player.moveWithVelocity(pool);
+        player_camera.setPosition(player.getEyePosition());
 
         if (not is_using_cinematic_camera) {
             setView(player_camera.getView());

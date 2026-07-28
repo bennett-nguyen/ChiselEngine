@@ -177,3 +177,24 @@ const std::vector<ChunkPosition>& chisel::ChunkPool::getUsedChunks() const {
 
     return used_chunks;
 }
+
+bool chisel::ChunkPool::isPlayerCollidingWithVoxel(const AABB &player) const {
+    const glm::ivec3 floored_vmin = glm::floor(player.vmin);
+    const glm::ivec3 floored_vmax = glm::floor(player.vmax);
+
+    for (int x = floored_vmin.x; x <= floored_vmax.x; x++) {
+        for (int z = floored_vmin.z; z <= floored_vmax.z; z++) {
+            for (int y = floored_vmin.y; y <= floored_vmax.y; y++) {
+                const WorldPosition voxel { x, y, z };
+                const ChunkPosition chunk_of_voxel = Conversion::toChunk(voxel);
+
+                if (not isPositionUsed(chunk_of_voxel)) return false;
+
+                const LocalPosition local = Conversion::toLocal(voxel, chunk_of_voxel);
+                if (not isVoidAtInChunk(local, chunk_of_voxel)) return true;
+            }
+        }
+    }
+
+    return false;
+}

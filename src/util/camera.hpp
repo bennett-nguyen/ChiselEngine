@@ -31,7 +31,7 @@ public:
     ~Camera() = default;
     Camera(const Camera&) = default;
 
-    void pan(const SDL_Event &event, const bool is_mouse_locked);
+    void pan(const SDL_Event &event, bool is_mouse_locked);
     void move(float delta_time);
     void updateView();
 
@@ -39,6 +39,7 @@ public:
 
     [[nodiscard]] glm::vec3 getPosition() const;
     [[nodiscard]] glm::vec3 getViewingDirection() const;
+    [[nodiscard]] glm::vec3 getRight() const;
 
     [[nodiscard]] glm::mat4 getView() const;
     [[nodiscard]] glm::mat4 getProjection() const;

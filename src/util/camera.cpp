@@ -63,7 +63,7 @@ void Camera::move(const float delta_time) {
     } if (kb_state[SDL_SCANCODE_D]) {
         moving_direction += right;
     }
-    
+
     moving_direction.y = 0.0f;
 
     if (kb_state[SDL_SCANCODE_SPACE]) {
@@ -87,6 +87,10 @@ glm::vec3 Camera::getPosition() const {
 
 glm::vec3 Camera::getViewingDirection() const {
     return front;
+}
+
+glm::vec3 Camera::getRight() const {
+    return right;
 }
 
 glm::mat4 Camera::getView() const {
