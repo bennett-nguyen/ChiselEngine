@@ -17,7 +17,7 @@ vec3 hash31(float p) {
     return fract((p3.xxy + p3.yzz) * p3.zyx) + 0.05;
 }
 
-vec3 position;
+vec4 position;
 uint ao_id, face_id, voxel_id;
 
 uint popBits(uint base, int size) {
@@ -44,13 +44,15 @@ void unpack(int vertex_id) {
 
     uint x = bitfieldExtract(packed_data, 0, X_SIZE);
 
-    position = vec3(x, y, z);
+    position = vec4(x, y, z, 1.0f);
 }
 
 uniform mat4 model;
+uniform mat4 light_space_matrix;
 
 out vec2  fs_uv_coords;
 out float fs_shades;
+out vec4 fragment_position_light_space;
 
 flat out uint fs_face_id;
 flat out uint fs_voxel_id;
@@ -65,5 +67,8 @@ void main() {
     fs_uv_coords = uv_coords[uv_indices[uv_index]];
     fs_shades =  shades[face_id] * ao[ao_id];
 
-    gl_Position = projection * view * model * vec4(position, 1.0f);
+    vec4 world_position = model * position;
+
+    gl_Position = projection * view * world_position;
+    fragment_position_light_space = light_space_matrix * world_position;
 }

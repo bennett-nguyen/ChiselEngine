@@ -172,7 +172,7 @@ int main(int argc, char** argv) {
     intermediate_framebuffer.setUp();
     multisample_framebuffer.setUp();
 
-    std::array<GLfloat, 24> SCREEN_QUAD_VERTICES = {
+    std::array<GLfloat, 24> SCREEN_QUAD_VERTICES {
         // positions   // texCoords
         -1.0f,  1.0f,  0.0f, 1.0f,
         -1.0f, -1.0f,  0.0f, 0.0f,
@@ -188,7 +188,7 @@ int main(int argc, char** argv) {
     glNamedBufferStorage(screen_ssbo, static_cast<GLsizeiptr>(sizeof(SCREEN_QUAD_VERTICES)), SCREEN_QUAD_VERTICES.data(), 0);
 
     // Crosshair Init
-    std::array<GLfloat, 24> CROSSHAIR_VERTICES = {
+    std::array<GLfloat, 24> CROSSHAIR_VERTICES {
         // pos      // tex
         0.0f, 1.0f, 0.0f, 1.0f,
         1.0f, 0.0f, 1.0f, 0.0f,
@@ -231,6 +231,25 @@ int main(int argc, char** argv) {
     attachShader("resources/shaders/crosshair.frag", crosshair_shader_program);
     linkProgram(crosshair_shader_program);
 
+    const ShaderProgramID sky_shader_program = glCreateProgram();
+    attachShader("resources/shaders/sky.vert", sky_shader_program);
+    attachShader("resources/shaders/sky.frag", sky_shader_program);
+    linkProgram(sky_shader_program);
+
+    std::array<GLfloat, 18> sun_vertices {
+        -0.5f, 0.5f, 0.0f,
+         0.5f, 0.5f, 0.0f,
+         0.5f, -0.5f, 0.0f,
+
+         0.5f, -0.5f, 0.0f,
+        -0.5f, -0.5f, 0.0f,
+        -0.5f, 0.5f, 0.0f,
+    };
+
+    GLuint sun_buffer;
+    glCreateBuffers(1, &sun_buffer);
+    glNamedBufferStorage(sun_buffer, sizeof(sun_vertices), sun_vertices.data(), 0);
+
     // World Init
     const ShaderProgramID chunk_shader_program = glCreateProgram();
 
@@ -240,13 +259,12 @@ int main(int argc, char** argv) {
     linkProgram(chunk_shader_program);
 
     const float aspect_ratio = static_cast<float>(window_width) / window_height;
-    Camera cinematic_camera { glm::radians(60.0f), aspect_ratio, 0.1f, 500.0f };
+    Camera cinematic_camera { glm::radians(60.0f), aspect_ratio, 0.1f, 20000.0f };
     Camera player_camera { glm::radians(60.0f), aspect_ratio, 0.1f, 20000.0f };
     Player player {};
 
     player.updateFeetPosition({ 5.0f, 250.0f, 5.0f });
     player_camera.setPosition(player.getEyePosition());
-
     cinematic_camera.setPosition({ 0, 80.0f, -10.0f });
 
     RayCastResult ray_cast_result {};
@@ -286,6 +304,48 @@ int main(int argc, char** argv) {
     const auto SHADING = GL_CONSTANTS.getGLShadingLanguageVersion();
 
     chisel::types::VoxelID current_block {};
+    float global_time = 0.0f;
+
+    glm::vec3 sun_looking_at_player_when_sun_at_east(0.0f, 0.0f, -1.0f);
+
+    float sun_radius = 450.0f;
+    glm::vec3 sun_origin_position(0.0f, 0.0f, sun_radius);
+
+    // terrain shadow map
+    GLuint shadow_map;
+    GLuint depth_fbo;
+    constexpr std::array<GLfloat, 4> border_color { 1.0f, 1.0f, 1.0f, 1.0f };
+    constexpr int SHADOW_MAP_SIZE = 4096;
+
+    glCreateTextures(GL_TEXTURE_2D, 1, &shadow_map);
+    glBindTexture(GL_TEXTURE_2D, shadow_map);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTextureParameteri(shadow_map, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTextureParameteri(shadow_map, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTextureParameterfv(shadow_map, GL_TEXTURE_BORDER_COLOR, border_color.data());
+    glTextureParameteri(shadow_map, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTextureParameteri(shadow_map, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+
+    glObjectLabel(GL_TEXTURE, shadow_map, 11, "Shadow Map");
+
+    glCreateFramebuffers(1, &depth_fbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, depth_fbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadow_map, 0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+    glm::mat4 light_projection = glm::ortho(-200.0f, 200.0f, -200.0f, 200.0f, -200.0f, 200.0f);
+    glm::mat4 light_view;
+    glm::mat4 light_space_matrix;
+
+    glm::mat4 light_projection_scale = glm::scale(glm::mat4(1.0f), glm::vec3(2.0f, 2.0f, 1.0f));
+    light_projection = light_projection_scale * light_projection;
+
+    const ShaderProgramID shadow_program = glCreateProgram();
+    attachShader("resources/shaders/shadow.vert", shadow_program);
+    attachShader("resources/shaders/shadow.frag", shadow_program);
+    linkProgram(shadow_program);
 
     while (running) {
         start = SDL_GetPerformanceCounter();
@@ -388,6 +448,27 @@ int main(int argc, char** argv) {
         player.moveWithVelocity(pool);
         player_camera.setPosition(player.getEyePosition());
 
+        glm::mat4 sun_model(1.0f);
+        glm::vec3 player_camera_pos = player_camera.getPosition();
+        glm::vec3 sun_displacement(0.0f, sun_radius * std::sinf(global_time), sun_radius * std::cosf(global_time));
+        glm::vec3 sun_placement = player_camera_pos + sun_displacement;
+        glm::vec3 sun_looking_at_player_dir = glm::normalize(player_camera_pos - sun_placement);
+
+        float cos_angle = glm::dot(sun_looking_at_player_dir, sun_looking_at_player_when_sun_at_east);
+        float angle = std::acosf(cos_angle);
+
+        if (sun_displacement.y > sun_origin_position.y) {
+            angle = 2.0f * M_PI - angle;
+        }
+
+        sun_model = glm::translate(sun_model, sun_placement);
+        sun_model = glm::rotate(sun_model, angle, glm::vec3(1.0f, 0.0f, 0.0f));
+        sun_model = glm::scale(sun_model, glm::vec3(50.0f));
+        global_time += 0.0001f;
+
+        light_view = glm::lookAt(player_camera_pos - sun_looking_at_player_dir * 100.0f, glm::vec3(player_camera_pos.x, 0, player_camera_pos.z), glm::vec3(0.0f, 1.0f, 0.0f));
+        light_space_matrix = light_projection * light_view;
+
         if (not is_using_cinematic_camera) {
             setView(player_camera.getView());
             setProjection(player_camera.getProjection());
@@ -421,6 +502,26 @@ int main(int argc, char** argv) {
         pool.buildQueuedChunks();
         pool.rebuildQueuedChunks();
 
+        const auto&& frustum_planes = player_camera.getFrustumPlanes();
+        const auto& used_chunks = pool.getUsedChunks();
+
+        glEnable(GL_DEPTH_TEST);
+        glCullFace(GL_FRONT);
+        glViewport(0, 0, SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
+        glBindFramebuffer(GL_FRAMEBUFFER, depth_fbo);
+        glClear(GL_DEPTH_BUFFER_BIT);
+
+        activateShaderProgram(shadow_program);
+        uniformMat4f(shadow_program, "light_space_matrix", 1, GL_FALSE, light_space_matrix);
+
+        for (const auto &position : used_chunks) {
+            // if (not pool.isVisible(position, frustum_planes)) continue;
+            uniformMat4f(shadow_program, "model", 1, GL_FALSE, Conversion::toChunkModel(position));
+            pool.renderUsedChunk(position);
+        }
+
+        glCullFace(GL_BACK);
+        glViewport(0, 0, window_width, window_height);
         multisample_framebuffer.bind();
         chisel::clearWindow(0.45490f, 0.70196f, 1.0f, 1.0f);
         glEnable(GL_DEPTH_TEST);
@@ -428,11 +529,10 @@ int main(int argc, char** argv) {
         activateShaderProgram(chunk_shader_program);
         block_textures.bind();
         bindUBOViewProjection();
+        glBindTextureUnit(1, shadow_map);
+        uniformMat4f(chunk_shader_program, "light_space_matrix", 1, GL_FALSE, light_space_matrix);
 
         if (wireframe) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
-
-        const auto&& frustum_planes = player_camera.getFrustumPlanes();
-        const auto& used_chunks = pool.getUsedChunks();
 
         for (const auto &position : used_chunks) {
             // if (not pool.isVisible(position, frustum_planes)) continue;
@@ -441,6 +541,14 @@ int main(int argc, char** argv) {
         }
 
         chisel::BlockTextures::unbind();
+
+        activateShaderProgram(sky_shader_program);
+        bindUBOViewProjection();
+        uniformMat4f(sky_shader_program, "model", 1, GL_FALSE, sun_model);
+        glBindVertexArray(empty_vao);
+        glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 0, sun_buffer);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+
         multisample_framebuffer.blitTo(intermediate_framebuffer);
 
         glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
@@ -450,10 +558,17 @@ int main(int argc, char** argv) {
 
         glBindVertexArray(empty_vao);
         activateShaderProgram(screen_shader_program);
+        uniformBool(screen_shader_program, "is_view_shadow_map", false);
         glBindBufferBase(GL_SHADER_STORAGE_BUFFER, 1, screen_ssbo);
         glDisable(GL_DEPTH_TEST);
         glBindTextureUnit(0, intermediate_framebuffer.getTextureName());
         glDrawArrays(GL_TRIANGLES, 0, 6);
+
+        uniformBool(screen_shader_program, "is_view_shadow_map", true);
+        glViewport(window_width-640, window_height-360, 640, 360);
+        glBindTextureUnit(0, shadow_map);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        glViewport(0, 0, window_width, window_height);
 
         activateShaderProgram(crosshair_shader_program);
         glBindVertexArray(empty_vao);
